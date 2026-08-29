@@ -25,8 +25,9 @@ import { TaskDetailSheet } from "@/components/wbs/task-detail-sheet";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { useAppStore, useProjectTasks } from "@/store/app-store";
-import { buildTaskTree, filterTree, flattenTree } from "@/lib/wbs-utils";
+import { buildTaskTree, filterTree, flattenTree, isOverdue, isDueThisWeek } from "@/lib/wbs-utils";
 import { useIsMobile } from "@/hooks/use-media-query";
+import { EMPTY_FILTER, filterCount, matchesFilter, type WbsFilterState } from "@/components/wbs/wbs-filter";
 import type { Task } from "@/lib/types";
 import type { TaskNode } from "@/lib/wbs-utils";
 
@@ -50,6 +51,7 @@ export function WbsTab({ projectId }: { projectId: string }) {
 
   const [collapsedIds, setCollapsedIds] = React.useState<Set<string>>(new Set());
   const [query, setQuery] = React.useState("");
+  const [filter, setFilter] = React.useState<WbsFilterState>(EMPTY_FILTER);
   const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
   const [pendingFocusId, setPendingFocusId] = React.useState<string | null>(null);
 
@@ -72,10 +74,15 @@ export function WbsTab({ projectId }: { projectId: string }) {
 
   const fullTree = React.useMemo(() => buildTaskTree(tasks), [tasks]);
   const visibleTree = React.useMemo(() => {
-    if (!query.trim()) return fullTree;
     const q = query.trim().toLowerCase();
-    return filterTree(fullTree, (n) => n.name.toLowerCase().includes(q) || n.wbsNumber.includes(q));
-  }, [fullTree, query]);
+    const hasFilter = filterCount(filter) > 0;
+    if (!q && !hasFilter) return fullTree;
+    return filterTree(fullTree, (n) => {
+      if (q && !(n.name.toLowerCase().includes(q) || n.wbsNumber.includes(q))) return false;
+      if (hasFilter && !matchesFilter(n, filter, isOverdue(n), isDueThisWeek(n))) return false;
+      return true;
+    });
+  }, [fullTree, query, filter]);
 
   const displayTree = React.useMemo(
     () => pruneCollapsed(visibleTree, collapsedIds),
@@ -135,6 +142,8 @@ export function WbsTab({ projectId }: { projectId: string }) {
           onQueryChange={setQuery}
           onExpandAll={() => setCollapsedIds(new Set())}
           onCollapseAll={() => setCollapsedIds(new Set(tasks.map((t) => t.id)))}
+          filter={filter}
+          onFilterChange={setFilter}
         />
         {tasks.length === 0 ? (
           <EmptyState icon={ListTree} title="タスクがありません" description="タスクを追加してWBSを作成しましょう" action={<Button onClick={handleAddRootTask}><Plus /> タスク追加</Button>} className="m-4" />
@@ -154,6 +163,8 @@ export function WbsTab({ projectId }: { projectId: string }) {
         onQueryChange={setQuery}
         onExpandAll={() => setCollapsedIds(new Set())}
         onCollapseAll={() => setCollapsedIds(new Set(tasks.map((t) => t.id)))}
+        filter={filter}
+        onFilterChange={setFilter}
       />
 
       {tasks.length === 0 ? (

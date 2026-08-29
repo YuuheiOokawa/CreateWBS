@@ -3,6 +3,7 @@
 import { Plus, Search, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { WbsFilterPopover, type WbsFilterState } from "./wbs-filter";
 
 export function WbsToolbar({
   onAddTask,
@@ -10,12 +11,16 @@ export function WbsToolbar({
   onQueryChange,
   onExpandAll,
   onCollapseAll,
+  filter,
+  onFilterChange,
 }: {
   onAddTask: () => void;
   query: string;
   onQueryChange: (v: string) => void;
   onExpandAll: () => void;
   onCollapseAll: () => void;
+  filter: WbsFilterState;
+  onFilterChange: (v: WbsFilterState) => void;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 md:px-6">
@@ -31,6 +36,7 @@ export function WbsToolbar({
           className="h-8 pl-8 text-sm"
         />
       </div>
+      <WbsFilterPopover value={filter} onChange={onFilterChange} />
       <div className="ml-auto flex items-center gap-1">
         <Button variant="outline" size="sm" onClick={onExpandAll}>
           <ChevronsUpDown /> 全て展開

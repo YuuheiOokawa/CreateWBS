@@ -1,0 +1,181 @@
+// Prisma schema for the WBS / project management app.
+// Designed for PostgreSQL (Neon). See README.md for setup instructions.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  ARCHIVED
+}
+
+enum ProjectRole {
+  OWNER
+  MANAGER
+  MEMBER
+  VIEWER
+}
+
+enum TaskStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  IN_REVIEW
+  ON_HOLD
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ProgressMode {
+  MANUAL
+  AUTO_FROM_CHILDREN
+}
+
+model User {
+  id            String          @id @default(cuid())
+  name          String
+  displayName   String
+  email         String          @unique
+  avatarColor   String          @default("#6366f1")
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  memberships   ProjectMember[]
+  assignedTasks Task[]          @relation("TaskAssignee")
+  comments      Comment[]
+}
+
+model Project {
+  id          String          @id @default(cuid())
+  name        String
+  code        String          @unique
+  description String          @default("")
+  startDate   DateTime
+  endDate     DateTime
+  status      ProjectStatus   @default(PLANNING)
+  color       String          @default("#6366f1")
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  members     ProjectMember[]
+  tasks       Task[]
+  milestones  Milestone[]
+  tags        Tag[]
+
+  @@index([status])
+}
+
+model ProjectMember {
+  id        String      @id @default(cuid())
+  projectId String
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      ProjectRole @default(MEMBER)
+  createdAt DateTime    @default(now())
+
+  @@unique([projectId, userId])
+}
+
+model Task {
+  id             String       @id @default(cuid())
+  projectId      String
+  project        Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  wbsNumber      String
+  name           String
+  description    String       @default("")
+  parentTaskId   String?
+  parentTask     Task?        @relation("TaskHierarchy", fields: [parentTaskId], references: [id], onDelete: Cascade)
+  children       Task[]       @relation("TaskHierarchy")
+  sortOrder      Int          @default(0)
+  assigneeId     String?
+  assignee       User?        @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  status         TaskStatus   @default(NOT_STARTED)
+  priority       TaskPriority @default(MEDIUM)
+  plannedStart   DateTime?
+  plannedEnd     DateTime?
+  actualStart    DateTime?
+  actualEnd      DateTime?
+  progress       Int          @default(0)
+  progressMode   ProgressMode @default(MANUAL)
+  estimatedHours Float?
+  actualHours    Float?
+  notes          String       @default("")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  comments          Comment[]
+  tags              TaskTag[]
+  dependsOn         TaskDependency[] @relation("SuccessorTask")
+  requiredBy        TaskDependency[] @relation("PredecessorTask")
+
+  @@index([projectId])
+  @@index([parentTaskId])
+  @@index([assigneeId])
+}
+
+model TaskDependency {
+  id             String @id @default(cuid())
+  predecessorId  String
+  predecessor    Task   @relation("PredecessorTask", fields: [predecessorId], references: [id], onDelete: Cascade)
+  successorId    String
+  successor      Task   @relation("SuccessorTask", fields: [successorId], references: [id], onDelete: Cascade)
+
+  @@unique([predecessorId, successorId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([taskId])
+}
+
+model Tag {
+  id        String    @id @default(cuid())
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  color     String    @default("#6366f1")
+  tasks     TaskTag[]
+
+  @@unique([projectId, name])
+}
+
+model TaskTag {
+  taskId String
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  tagId  String
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, tagId])
+}
+
+model Milestone {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String
+  date        DateTime
+  achieved    Boolean  @default(false)
+  description String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([projectId])
+}

@@ -29,6 +29,18 @@ export function buildTaskTree(tasks: Task[]): TaskNode[] {
   return build(null, 0);
 }
 
+/** Prunes a tree, keeping nodes that match the predicate or have a matching descendant. */
+export function filterTree(nodes: TaskNode[], predicate: (node: TaskNode) => boolean): TaskNode[] {
+  const result: TaskNode[] = [];
+  for (const node of nodes) {
+    const filteredChildren = filterTree(node.children, predicate);
+    if (predicate(node) || filteredChildren.length > 0) {
+      result.push({ ...node, children: filteredChildren });
+    }
+  }
+  return result;
+}
+
 export function flattenTree(nodes: TaskNode[]): TaskNode[] {
   const out: TaskNode[] = [];
   function walk(list: TaskNode[]) {

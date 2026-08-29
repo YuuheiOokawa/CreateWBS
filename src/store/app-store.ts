@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { formatISO } from "date-fns";
@@ -238,10 +239,16 @@ export const useAppStore = create<AppState>()(
         const id = genId("task");
         const parentId = opts?.asChildOf ?? input.parentTaskId ?? null;
         const s = get();
-        const siblings = Object.values(s.tasks).filter(
-          (t) => t.projectId === projectId && t.parentTaskId === parentId
-        );
-        const sortOrder = siblings.length;
+        const siblings = Object.values(s.tasks)
+          .filter((t) => t.projectId === projectId && t.parentTaskId === parentId)
+          .sort((a, b) => a.sortOrder - b.sortOrder);
+
+        const afterTask = opts?.after ? s.tasks[opts.after] : undefined;
+        const insertIndex =
+          afterTask && afterTask.parentTaskId === parentId
+            ? siblings.findIndex((t) => t.id === afterTask.id) + 1
+            : siblings.length;
+        const sortOrder = insertIndex;
 
         const task: Task = {
           id,
@@ -270,7 +277,13 @@ export const useAppStore = create<AppState>()(
         };
 
         set((s2) => {
-          const tasks = { ...s2.tasks, [id]: task };
+          const tasks = { ...s2.tasks };
+          for (const sib of siblings) {
+            if (sib.sortOrder >= insertIndex) {
+              tasks[sib.id] = { ...tasks[sib.id], sortOrder: tasks[sib.id].sortOrder + 1 };
+            }
+          }
+          tasks[id] = task;
           return { tasks: reWbs(tasks, projectId) };
         });
         get()._touch();
@@ -496,10 +509,17 @@ function compareWbsNumber(a: string, b: string): number {
 }
 
 export function useProjectTasks(projectId: string): Task[] {
-  return useAppStore((s) =>
-    Object.values(s.tasks)
-      .filter((t) => t.projectId === projectId)
-      .sort((a, b) => compareWbsNumber(a.wbsNumber, b.wbsNumber))
+  // Select the raw records object (stable reference until the store actually
+  // changes) and derive the filtered/sorted array in a memo, rather than
+  // returning a freshly-allocated array from the zustand selector itself —
+  // the latter reports a "changed" snapshot on every call and loops forever.
+  const tasksRecord = useAppStore((s) => s.tasks);
+  return React.useMemo(
+    () =>
+      Object.values(tasksRecord)
+        .filter((t) => t.projectId === projectId)
+        .sort((a, b) => compareWbsNumber(a.wbsNumber, b.wbsNumber)),
+    [tasksRecord, projectId]
   );
 }
 

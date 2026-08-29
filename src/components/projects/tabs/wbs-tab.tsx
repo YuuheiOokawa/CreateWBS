@@ -28,6 +28,7 @@ import { useAppStore, useProjectTasks } from "@/store/app-store";
 import { buildTaskTree, filterTree, flattenTree, isOverdue, isDueThisWeek } from "@/lib/wbs-utils";
 import { useIsMobile } from "@/hooks/use-media-query";
 import { EMPTY_FILTER, filterCount, matchesFilter, type WbsFilterState } from "@/components/wbs/wbs-filter";
+import { ExportMenu } from "@/components/export/export-menu";
 import type { Task } from "@/lib/types";
 import type { TaskNode } from "@/lib/wbs-utils";
 
@@ -165,6 +166,7 @@ export function WbsTab({ projectId }: { projectId: string }) {
         onCollapseAll={() => setCollapsedIds(new Set(tasks.map((t) => t.id)))}
         filter={filter}
         onFilterChange={setFilter}
+        extra={<ExportMenu projectId={projectId} />}
       />
 
       {tasks.length === 0 ? (

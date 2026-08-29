@@ -13,6 +13,7 @@ export function WbsToolbar({
   onCollapseAll,
   filter,
   onFilterChange,
+  extra,
 }: {
   onAddTask: () => void;
   query: string;
@@ -21,6 +22,7 @@ export function WbsToolbar({
   onCollapseAll: () => void;
   filter: WbsFilterState;
   onFilterChange: (v: WbsFilterState) => void;
+  extra?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 md:px-6">
@@ -37,7 +39,8 @@ export function WbsToolbar({
         />
       </div>
       <WbsFilterPopover value={filter} onChange={onFilterChange} />
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex flex-wrap items-center gap-1">
+        {extra}
         <Button variant="outline" size="sm" onClick={onExpandAll}>
           <ChevronsUpDown /> 全て展開
         </Button>

@@ -42,7 +42,7 @@ function toIso(d: Date | null) {
 export const ROW_GRID =
   "grid grid-cols-[28px_28px_minmax(0,1fr)_120px_112px_100px_100px_150px] items-center gap-1.5";
 
-export function WbsRow({
+export const WbsRow = React.memo(function WbsRow({
   node,
   hasChildren,
   expanded,
@@ -218,4 +218,15 @@ export function WbsRow({
       </div>
     </div>
   );
-}
+},
+function areEqual(prev, next) {
+  // Ignore callback identity (they're recreated every parent render but are
+  // behaviorally stable per row id) so a row only re-renders when its own
+  // data actually changed, not whenever an unrelated sibling/state updates.
+  return (
+    prev.node === next.node &&
+    prev.hasChildren === next.hasChildren &&
+    prev.expanded === next.expanded &&
+    prev.autoEdit === next.autoEdit
+  );
+});

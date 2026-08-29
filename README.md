@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Flowbase — WBS・プロジェクト管理アプリ
 
-## Getting Started
+Notion / Linear のようなモダンなUIで、WBS・ガントチャート・タスク管理・進捗管理を行えるプロジェクト管理Webアプリです。
 
-First, run the development server:
+## 技術構成
+
+- Next.js 16 (App Router) / React 19 / TypeScript
+- Tailwind CSS v4 + shadcn/ui相当のコンポーネント(手動実装)
+- zustand（アプリ状態管理、localStorage永続化）
+- Prisma 7 + PostgreSQL（Neon想定、`@prisma/adapter-neon`）
+- react-hook-form + zod
+- @dnd-kit（ドラッグ&ドロップ）
+- ExcelJS（.xlsx出力）/ jsPDF + 埋め込み日本語フォント（PDF出力）
+
+## 現在のデータ構成について
+
+このアプリはブラウザの `localStorage` を利用した zustand ストアを実データストアとして動作し、初回起動時にサンプルプロジェクト（新規Webシステム開発）を自動生成します。DB接続なしでもすべての機能（WBS編集・ガント・ボード・Excel/PDF出力など）が完全に動作します。
+
+`prisma/schema.prisma` には本番用のデータベーススキーマ（User / Project / ProjectMember / Task / TaskDependency / Comment / Tag / TaskTag / Milestone）を用意しています。実際のPostgreSQL（Neon等）に接続してAPI経由での永続化に切り替える場合は、`src/lib/prisma.ts` のPrisma Clientを使ってAPI Route / Server Actionを実装し、zustandストアの各アクションをAPI呼び出しに置き換えてください。
+
+## ローカル開発
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+http://localhost:3000 を開いてください。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## データベースを使う場合（任意）
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. [Neon](https://neon.tech) 等でPostgreSQLデータベースを作成
+2. `.env.example` を `.env` にコピーし、`DATABASE_URL` を設定
+3. スキーマを反映
 
-## Learn More
+   ```bash
+   npm run db:push
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+4. サンプルデータを投入する場合
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   ```bash
+   npm run db:seed
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Vercelへのデプロイ
 
-## Deploy on Vercel
+1. このリポジトリをGitHubにpush
+2. [Vercel](https://vercel.com/new) でリポジトリをインポート
+3. データベースを利用する場合のみ、Vercelプロジェクトの環境変数に `DATABASE_URL`（Neon利用時は `DIRECT_URL` も）を設定
+4. Deploy
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`npm run build` は `prisma generate && next build` を実行するため、`DATABASE_URL` が未設定でもビルドは成功します（Prismaクライアントの生成にはDB接続は不要なため）。
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 主な機能
+
+- プロジェクト管理（作成・編集・複製・削除、テンプレートからの作成）
+- WBS（Excelライクな階層編集、ドラッグ&ドロップ、インデント/アウトデント、フィルター）
+- ガントチャート（日/週/月表示、ドラッグでの日程変更）
+- Kanbanボード（ドラッグ&ドロップでのステータス変更）
+- タスク詳細（担当・進捗・日程・工数・タグ・依存タスク・コメント）
+- マイルストーン管理
+- ダッシュボード（プロジェクト進捗・期限超過・今日やること）
+- Excel出力（.xlsx）/ PDF出力（A4横向き、日本語対応）
+- ダークモード対応 / モバイル専用UI

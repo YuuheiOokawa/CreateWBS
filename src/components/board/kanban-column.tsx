@@ -33,7 +33,7 @@ export function KanbanColumn({
       >
         <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
           {tasks.map((t) => (
-            <KanbanCard key={t.id} task={t} onClick={() => onCardClick(t.id)} />
+            <KanbanCard key={t.id} task={t} onClick={onCardClick} />
           ))}
         </SortableContext>
       </div>

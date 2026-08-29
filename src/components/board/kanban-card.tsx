@@ -15,7 +15,13 @@ import { isOverdue } from "@/lib/wbs-utils";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types";
 
-export function KanbanCard({ task, onClick }: { task: Task; onClick: () => void }) {
+export const KanbanCard = React.memo(function KanbanCard({
+  task,
+  onClick,
+}: {
+  task: Task;
+  onClick: (taskId: string) => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     data: { status: task.status },
@@ -33,7 +39,7 @@ export function KanbanCard({ task, onClick }: { task: Task; onClick: () => void 
       style={style}
       {...attributes}
       {...listeners}
-      onClick={onClick}
+      onClick={() => onClick(task.id)}
       className={cn(
         "cursor-grab gap-2 p-3 active:cursor-grabbing",
         isDragging && "ring-2 ring-brand"
@@ -56,4 +62,4 @@ export function KanbanCard({ task, onClick }: { task: Task; onClick: () => void 
       <ProgressBar value={task.progress} />
     </Card>
   );
-}
+});

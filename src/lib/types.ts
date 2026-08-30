@@ -68,10 +68,51 @@ export interface Tag {
 
 export interface Comment {
   id: string;
-  taskId: string;
+  /** Exactly one of taskId / issueId is set, identifying what this comment is attached to. */
+  taskId?: string;
+  issueId?: string;
   authorId: string;
   content: string;
   createdAt: string;
+}
+
+export type IssueType = "REQUEST" | "BUG" | "REVIEW" | "OTHER";
+
+export const ISSUE_TYPES: IssueType[] = ["REQUEST", "BUG", "REVIEW", "OTHER"];
+
+export const ISSUE_TYPE_LABEL: Record<IssueType, string> = {
+  REQUEST: "依頼",
+  BUG: "不具合",
+  REVIEW: "レビュー指摘",
+  OTHER: "その他",
+};
+
+export type IssueStatus = "OPEN" | "IN_PROGRESS" | "IN_REVIEW" | "DONE" | "REJECTED";
+
+export const ISSUE_STATUSES: IssueStatus[] = ["OPEN", "IN_PROGRESS", "IN_REVIEW", "DONE", "REJECTED"];
+
+export const ISSUE_STATUS_LABEL: Record<IssueStatus, string> = {
+  OPEN: "未対応",
+  IN_PROGRESS: "対応中",
+  IN_REVIEW: "確認待ち",
+  DONE: "完了",
+  REJECTED: "却下",
+};
+
+export interface Issue {
+  id: string;
+  projectId: string;
+  type: IssueType;
+  title: string;
+  description: string;
+  status: IssueStatus;
+  priority: TaskPriority;
+  reporterId: string | null;
+  assigneeId: string | null;
+  dueDate: string | null;
+  relatedTaskId: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Milestone {
@@ -135,6 +176,7 @@ export interface ProjectData {
   tasks: Task[];
   milestones: Milestone[];
   comments: Comment[];
+  issues: Issue[];
 }
 
 export const PROJECT_COLORS = [

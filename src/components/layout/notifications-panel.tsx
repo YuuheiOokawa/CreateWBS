@@ -4,13 +4,15 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { ja } from "date-fns/locale";
-import { Bell, AlertCircle, CalendarClock, MessageSquare } from "lucide-react";
+import { Bell, AlertCircle, CalendarClock, MessageSquare, Inbox } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
+import { IssueTypeBadge } from "@/components/domain/issue-type-badge";
 import { useAppStore } from "@/store/app-store";
 import { isOverdue, isDueThisWeek } from "@/lib/wbs-utils";
+import { isIssueOverdue } from "@/lib/issue-utils";
 import { cn } from "@/lib/utils";
 
 export function NotificationsPanel() {
@@ -19,6 +21,7 @@ export function NotificationsPanel() {
   const tasks = useAppStore((s) => s.tasks);
   const comments = useAppStore((s) => s.comments);
   const members = useAppStore((s) => s.members);
+  const issues = useAppStore((s) => s.issues);
 
   const taskList = React.useMemo(() => Object.values(tasks), [tasks]);
   const overdueTasks = React.useMemo(
@@ -29,16 +32,25 @@ export function NotificationsPanel() {
     () => taskList.filter((t) => isDueThisWeek(t) && !isOverdue(t)).slice(0, 6),
     [taskList]
   );
+  const overdueIssues = React.useMemo(
+    () => Object.values(issues).filter(isIssueOverdue).sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? "")).slice(0, 6),
+    [issues]
+  );
   const recentComments = React.useMemo(
     () => Object.values(comments).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5),
     [comments]
   );
 
-  const badgeCount = overdueTasks.length;
+  const badgeCount = overdueTasks.length + overdueIssues.length;
 
   const goToTask = (projectId: string, taskId: string) => {
     setOpen(false);
     router.push(`/projects/${projectId}?tab=wbs&task=${taskId}`);
+  };
+
+  const goToIssue = (projectId: string, issueId: string) => {
+    setOpen(false);
+    router.push(`/projects/${projectId}?tab=issues&issue=${issueId}`);
   };
 
   return (
@@ -73,6 +85,37 @@ export function NotificationsPanel() {
                     {t.plannedEnd && (
                       <span className="shrink-0 text-xs text-destructive">
                         {format(parseISO(t.plannedEnd), "M/d", { locale: ja })}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <Separator />
+
+        <div className="space-y-1.5">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Inbox className="size-3.5 text-destructive" /> 期限超過の課題 ({overdueIssues.length})
+          </p>
+          {overdueIssues.length === 0 ? (
+            <p className="py-2 text-xs text-muted-foreground">期限超過の課題はありません</p>
+          ) : (
+            <ul className="space-y-0.5">
+              {overdueIssues.map((i) => (
+                <li key={i.id}>
+                  <button
+                    type="button"
+                    onClick={() => goToIssue(i.projectId, i.id)}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
+                  >
+                    <IssueTypeBadge type={i.type} />
+                    <span className="min-w-0 flex-1 truncate">{i.title}</span>
+                    {i.dueDate && (
+                      <span className="shrink-0 text-xs text-destructive">
+                        {format(parseISO(i.dueDate), "M/d", { locale: ja })}
                       </span>
                     )}
                   </button>
@@ -123,7 +166,7 @@ export function NotificationsPanel() {
           ) : (
             <ul className="space-y-0.5">
               {recentComments.map((c) => {
-                const task = tasks[c.taskId];
+                const task = c.taskId ? tasks[c.taskId] : undefined;
                 const author = members[c.authorId];
                 if (!task) return null;
                 return (

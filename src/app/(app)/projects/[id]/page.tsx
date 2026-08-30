@@ -14,10 +14,11 @@ import { ProjectSettingsTab } from "@/components/projects/tabs/project-settings-
 import { WbsTab } from "@/components/projects/tabs/wbs-tab";
 import { GanttTab } from "@/components/projects/tabs/gantt-tab";
 import { BoardTab } from "@/components/projects/tabs/board-tab";
+import { IssuesTab } from "@/components/projects/tabs/issues-tab";
 import { useAppStore } from "@/store/app-store";
 import { computeProjectHealth } from "@/lib/wbs-utils";
 
-const TABS = ["overview", "wbs", "gantt", "board", "members", "settings"] as const;
+const TABS = ["overview", "wbs", "gantt", "board", "issues", "members", "settings"] as const;
 
 export default function ProjectDetailPage() {
   const params = useParams<{ id: string }>();
@@ -69,6 +70,7 @@ export default function ProjectDetailPage() {
             <TabsTrigger value="wbs" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-brand rounded-none">WBS</TabsTrigger>
             <TabsTrigger value="gantt" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-brand rounded-none">ガント</TabsTrigger>
             <TabsTrigger value="board" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-brand rounded-none">ボード</TabsTrigger>
+            <TabsTrigger value="issues" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-brand rounded-none">課題</TabsTrigger>
             <TabsTrigger value="members" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-brand rounded-none">メンバー</TabsTrigger>
             <TabsTrigger value="settings" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-brand rounded-none">設定</TabsTrigger>
           </TabsList>
@@ -78,6 +80,7 @@ export default function ProjectDetailPage() {
         <TabsContent value="wbs" className="min-h-0"><WbsTab projectId={project.id} /></TabsContent>
         <TabsContent value="gantt" className="min-h-0"><GanttTab projectId={project.id} /></TabsContent>
         <TabsContent value="board" className="min-h-0"><BoardTab projectId={project.id} /></TabsContent>
+        <TabsContent value="issues" className="min-h-0"><IssuesTab projectId={project.id} /></TabsContent>
         <TabsContent value="members"><MembersTab project={project} /></TabsContent>
         <TabsContent value="settings"><ProjectSettingsTab project={project} /></TabsContent>
       </Tabs>

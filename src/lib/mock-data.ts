@@ -1,6 +1,7 @@
 import { addDays, formatISO, subDays } from "date-fns";
 import type {
   Comment,
+  Issue,
   Member,
   Milestone,
   Project,
@@ -338,7 +339,102 @@ export function createSampleProjectData(): ProjectData {
     },
   ];
 
-  return { project, tasks: numbered, milestones, comments };
+  const findTask = (name: string) => numbered.find((t) => t.name === name)?.id ?? null;
+
+  const issues: Issue[] = [
+    {
+      id: "iss1",
+      projectId: PROJECT_ID,
+      type: "REQUEST",
+      title: "画面設計書に決裁印欄を追加してほしい",
+      description: "社内稟議フローに合わせて、各画面設計書のフッターに承認欄を追加してください。",
+      status: "IN_PROGRESS",
+      priority: "MEDIUM",
+      reporterId: "m1",
+      assigneeId: "m4",
+      dueDate: iso(addDays(today, 3)),
+      relatedTaskId: findTask("画面設計"),
+      createdAt: iso(subDays(today, 4)),
+      updatedAt: iso(subDays(today, 1)),
+    },
+    {
+      id: "iss2",
+      projectId: PROJECT_ID,
+      type: "BUG",
+      title: "ログイン画面でエラーメッセージが多重表示される",
+      description: "パスワード誤入力時、エラーメッセージが2回表示されることがある。Chrome/Safariで再現確認済み。",
+      status: "OPEN",
+      priority: "HIGH",
+      reporterId: "m2",
+      assigneeId: "m5",
+      dueDate: iso(subDays(today, 1)),
+      relatedTaskId: findTask("認証機能実装"),
+      createdAt: iso(subDays(today, 5)),
+      updatedAt: iso(subDays(today, 5)),
+    },
+    {
+      id: "iss3",
+      projectId: PROJECT_ID,
+      type: "REVIEW",
+      title: "WBS/ガント機能のコードレビュー指摘",
+      description: "ドラッグ処理のイベントリスナーがクリーンアップされていない箇所があります。useEffectの依存配列を見直してください。",
+      status: "IN_REVIEW",
+      priority: "MEDIUM",
+      reporterId: "m2",
+      assigneeId: "m4",
+      dueDate: iso(addDays(today, 1)),
+      relatedTaskId: findTask("WBS/ガント機能実装"),
+      createdAt: iso(subDays(today, 2)),
+      updatedAt: iso(today),
+    },
+    {
+      id: "iss4",
+      projectId: PROJECT_ID,
+      type: "BUG",
+      title: "ダッシュボードの期限超過件数が実際と合わない",
+      description: "タイムゾーンの扱いにより、日付境界付近のタスクが期限超過にカウントされない場合がある。",
+      status: "OPEN",
+      priority: "URGENT",
+      reporterId: "m1",
+      assigneeId: null,
+      dueDate: iso(today),
+      relatedTaskId: findTask("ダッシュボードAPI実装"),
+      createdAt: iso(subDays(today, 1)),
+      updatedAt: iso(subDays(today, 1)),
+    },
+    {
+      id: "iss5",
+      projectId: PROJECT_ID,
+      type: "REQUEST",
+      title: "本番リリース日の役員向け説明資料を依頼",
+      description: "本番稼働マイルストーンに合わせて、役員会向けの1枚サマリー資料を準備してほしい。",
+      status: "DONE",
+      priority: "LOW",
+      reporterId: "m1",
+      assigneeId: "m2",
+      dueDate: iso(subDays(today, 6)),
+      relatedTaskId: null,
+      createdAt: iso(subDays(today, 12)),
+      updatedAt: iso(subDays(today, 6)),
+    },
+    {
+      id: "iss6",
+      projectId: PROJECT_ID,
+      type: "OTHER",
+      title: "Neonの無料枠上限について確認したい",
+      description: "本番移行前に、Neonの無料プランの接続数上限と課金プランへの移行タイミングを確認する。",
+      status: "REJECTED",
+      priority: "LOW",
+      reporterId: "m3",
+      assigneeId: "m3",
+      dueDate: null,
+      relatedTaskId: findTask("インフラ構築(Vercel/Neon)"),
+      createdAt: iso(subDays(today, 8)),
+      updatedAt: iso(subDays(today, 7)),
+    },
+  ];
+
+  return { project, tasks: numbered, milestones, comments, issues };
 }
 
 export function createSecondSampleProject(): Project {

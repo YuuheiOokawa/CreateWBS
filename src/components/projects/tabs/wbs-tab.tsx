@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { RotateCcw, ListTree, Plus } from "lucide-react";
 import {
@@ -57,6 +58,7 @@ interface DropInfo {
 
 export function WbsTab({ projectId }: { projectId: string }) {
   const isMobile = useIsMobile();
+  const searchParams = useSearchParams();
   const tasks = useProjectTasks(projectId);
   const addTask = useAppStore((s) => s.addTask);
   const deleteTask = useAppStore((s) => s.deleteTask);
@@ -70,7 +72,7 @@ export function WbsTab({ projectId }: { projectId: string }) {
   const [collapsedIds, setCollapsedIds] = React.useState<Set<string>>(new Set());
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<WbsFilterState>(EMPTY_FILTER);
-  const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(() => searchParams.get("task"));
   const [pendingFocusId, setPendingFocusId] = React.useState<string | null>(null);
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
   const [dropInfo, setDropInfo] = React.useState<DropInfo | null>(null);

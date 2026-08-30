@@ -9,7 +9,7 @@ async function main() {
   const adapter = new PrismaNeon({ connectionString });
   const prisma = new PrismaClient({ adapter });
 
-  const { project, tasks, milestones, comments } = createSampleProjectData();
+  const { project, tasks, milestones, comments, issues } = createSampleProjectData();
 
   console.log("Seeding users...");
   for (const m of MEMBERS) {
@@ -108,7 +108,10 @@ async function main() {
   }
 
   console.log("Seeding comments...");
+  // Only task-attached comments are seeded; issue-attached comments have no
+  // Prisma model yet (issues currently live client-side only).
   for (const c of comments) {
+    if (!c.taskId) continue;
     await prisma.comment.upsert({
       where: { id: c.id },
       update: {},
@@ -118,6 +121,28 @@ async function main() {
         authorId: c.authorId,
         content: c.content,
         createdAt: new Date(c.createdAt),
+      },
+    });
+  }
+
+  console.log(`Seeding ${issues.length} issues...`);
+  for (const i of issues) {
+    await prisma.issue.upsert({
+      where: { id: i.id },
+      update: {},
+      create: {
+        id: i.id,
+        projectId: i.projectId,
+        type: i.type,
+        title: i.title,
+        description: i.description,
+        status: i.status,
+        priority: i.priority,
+        reporterId: i.reporterId,
+        assigneeId: i.assigneeId,
+        dueDate: i.dueDate ? new Date(i.dueDate) : null,
+        relatedTaskId: i.relatedTaskId,
+        createdAt: new Date(i.createdAt),
       },
     });
   }

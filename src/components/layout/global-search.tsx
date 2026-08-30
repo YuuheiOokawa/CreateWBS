@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Search, FolderKanban, ListChecks, User, Tag as TagIcon } from "lucide-react";
+import { Search, FolderKanban, ListChecks, User, Tag as TagIcon, Inbox } from "lucide-react";
 
 import {
   CommandDialog,
@@ -22,6 +22,7 @@ export function GlobalSearch() {
   const tasks = useAppStore((s) => s.tasks);
   const members = useAppStore((s) => s.members);
   const tags = useAppStore((s) => s.tags);
+  const issues = useAppStore((s) => s.issues);
 
   React.useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -43,6 +44,7 @@ export function GlobalSearch() {
   const taskList = Object.values(tasks);
   const memberList = Object.values(members);
   const tagList = Object.values(tags);
+  const issueList = Object.values(issues);
 
   return (
     <>
@@ -57,8 +59,8 @@ export function GlobalSearch() {
           ⌘K
         </kbd>
       </Button>
-      <CommandDialog open={open} onOpenChange={setOpen} title="検索" description="プロジェクト・タスク・担当者・タグを検索">
-        <CommandInput placeholder="プロジェクト・タスク・担当者・タグを検索..." />
+      <CommandDialog open={open} onOpenChange={setOpen} title="検索" description="プロジェクト・タスク・担当者・タグ・課題を検索">
+        <CommandInput placeholder="プロジェクト・タスク・担当者・タグ・課題を検索..." />
         <CommandList>
           <CommandEmpty>該当する結果がありません</CommandEmpty>
           <CommandGroup heading="プロジェクト">
@@ -94,6 +96,18 @@ export function GlobalSearch() {
               <CommandItem key={tag.id} value={`tag-${tag.name}`} onSelect={() => setOpen(false)}>
                 <TagIcon style={{ color: tag.color }} />
                 {tag.name}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+          <CommandGroup heading="課題">
+            {issueList.map((i) => (
+              <CommandItem
+                key={i.id}
+                value={`issue-${i.title}-${i.description}`}
+                onSelect={() => go(`/projects/${i.projectId}?tab=issues&issue=${i.id}`)}
+              >
+                <Inbox />
+                <span className="truncate">{i.title}</span>
               </CommandItem>
             ))}
           </CommandGroup>

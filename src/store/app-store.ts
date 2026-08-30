@@ -6,6 +6,9 @@ import { persist } from "zustand/middleware";
 import { formatISO } from "date-fns";
 import type {
   Comment,
+  Issue,
+  IssueStatus,
+  IssueType,
   Member,
   Milestone,
   Project,
@@ -15,6 +18,7 @@ import type {
   TaskPriority,
   TaskStatus,
 } from "@/lib/types";
+import { ISSUE_STATUSES, ISSUE_TYPES } from "@/lib/types";
 import {
   MEMBERS,
   TAGS,
@@ -41,6 +45,7 @@ interface AppState {
   comments: Record<string, Comment>;
   members: Record<string, Member>;
   tags: Record<string, Tag>;
+  issues: Record<string, Issue>;
   saveState: SaveState;
   hydrated: boolean;
 
@@ -75,9 +80,19 @@ interface AppState {
 
   // Comment
   addComment: (taskId: string, authorId: string, content: string) => string;
+  addIssueComment: (issueId: string, authorId: string, content: string) => string;
 
   // Tags
   addTag: (name: string, color: string) => string;
+
+  // Issue (依頼・不具合・レビュー指摘・その他 の統一課題管理)
+  addIssue: (
+    projectId: string,
+    input: Partial<Issue> & { title: string }
+  ) => string;
+  updateIssue: (id: string, patch: Partial<Issue>) => void;
+  deleteIssue: (id: string) => Issue | null;
+  restoreIssue: (issue: Issue) => void;
 }
 
 function normalizeSortOrders(tasks: Record<string, Task>, parentId: string | null): Record<string, Task> {
@@ -110,6 +125,7 @@ export const useAppStore = create<AppState>()(
       comments: {},
       members: Object.fromEntries(MEMBERS.map((m) => [m.id, m])),
       tags: Object.fromEntries(TAGS.map((t) => [t.id, t])),
+      issues: {},
       saveState: "idle",
       hydrated: false,
 
@@ -138,7 +154,8 @@ export const useAppStore = create<AppState>()(
         const tasks = Object.fromEntries(sample.tasks.map((t) => [t.id, t]));
         const milestones = Object.fromEntries(sample.milestones.map((m) => [m.id, m]));
         const comments = Object.fromEntries(sample.comments.map((c) => [c.id, c]));
-        set({ projects, tasks, milestones, comments, hydrated: true });
+        const issues = Object.fromEntries(sample.issues.map((i) => [i.id, i]));
+        set({ projects, tasks, milestones, comments, issues, hydrated: true });
       },
 
       createProject: (input) => {
@@ -484,10 +501,66 @@ export const useAppStore = create<AppState>()(
         return id;
       },
 
+      addIssueComment: (issueId, authorId, content) => {
+        const id = genId("cmt");
+        const comment: Comment = { id, issueId, authorId, content, createdAt: nowIso() };
+        set((s) => ({ comments: { ...s.comments, [id]: comment } }));
+        get()._touch();
+        return id;
+      },
+
       addTag: (name, color) => {
         const id = genId("tag");
         set((s) => ({ tags: { ...s.tags, [id]: { id, name, color } } }));
         return id;
+      },
+
+      addIssue: (projectId, input) => {
+        const id = genId("issue");
+        const issue: Issue = {
+          id,
+          projectId,
+          type: input.type ?? "REQUEST",
+          title: input.title,
+          description: input.description ?? "",
+          status: input.status ?? "OPEN",
+          priority: input.priority ?? "MEDIUM",
+          reporterId: input.reporterId ?? null,
+          assigneeId: input.assigneeId ?? null,
+          dueDate: input.dueDate ?? null,
+          relatedTaskId: input.relatedTaskId ?? null,
+          createdAt: nowIso(),
+          updatedAt: nowIso(),
+        };
+        set((s) => ({ issues: { ...s.issues, [id]: issue } }));
+        get()._touch();
+        return id;
+      },
+
+      updateIssue: (id, patch) => {
+        set((s) => {
+          const existing = s.issues[id];
+          if (!existing) return s;
+          return { issues: { ...s.issues, [id]: { ...existing, ...patch, updatedAt: nowIso() } } };
+        });
+        get()._touch();
+      },
+
+      deleteIssue: (id) => {
+        const existing = get().issues[id];
+        if (!existing) return null;
+        set((s) => {
+          const issues = { ...s.issues };
+          delete issues[id];
+          return { issues };
+        });
+        get()._touch();
+        return existing;
+      },
+
+      restoreIssue: (issue) => {
+        set((s) => ({ issues: { ...s.issues, [issue.id]: issue } }));
+        get()._touch();
       },
     }),
     {
@@ -526,3 +599,16 @@ export function useProjectTasks(projectId: string): Task[] {
 export const STATUS_SET: TaskStatus[] = ["NOT_STARTED", "IN_PROGRESS", "IN_REVIEW", "ON_HOLD", "DONE"];
 export const PRIORITY_SET: TaskPriority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 export const PROJECT_STATUS_SET: ProjectStatus[] = ["PLANNING", "ACTIVE", "ON_HOLD", "COMPLETED", "ARCHIVED"];
+export const ISSUE_STATUS_SET: IssueStatus[] = ISSUE_STATUSES;
+export const ISSUE_TYPE_SET: IssueType[] = ISSUE_TYPES;
+
+export function useProjectIssues(projectId: string) {
+  const issuesRecord = useAppStore((s) => s.issues);
+  return React.useMemo(
+    () =>
+      Object.values(issuesRecord)
+        .filter((i) => i.projectId === projectId)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    [issuesRecord, projectId]
+  );
+}

@@ -56,7 +56,7 @@ export function GanttBar({
   React.useEffect(() => {
     if (!drag) return;
 
-    function onMove(e: MouseEvent) {
+    function onMove(e: PointerEvent) {
       if (!drag) return;
       const deltaPx = e.clientX - drag.startX;
       const deltaDays = Math.round(deltaPx / dayWidth);
@@ -82,19 +82,24 @@ export function GanttBar({
       setPreview(null);
       if (finalPreview) onCommit(finalPreview.start, finalPreview.end);
     }
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
+    // Pointer Events (rather than mouse-only) unify mouse, touch, and pen
+    // input so dragging/resizing bars also works on mobile/tablet.
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     return () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drag, dayWidth]);
 
-  const startDrag = (mode: DragState["mode"]) => (e: React.MouseEvent) => {
+  const startDrag = (mode: DragState["mode"]) => (e: React.PointerEvent) => {
     if (readOnly) return;
     e.stopPropagation();
     e.preventDefault();
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     setDrag({ mode, startX: e.clientX, origStart: start, origEnd: end });
   };
 
@@ -104,9 +109,9 @@ export function GanttBar({
       style={{ left: x, width, top: 6, height: ROW_HEIGHT - 12 }}
     >
       <div
-        onMouseDown={startDrag("move")}
+        onPointerDown={startDrag("move")}
         className={cn(
-          "group relative flex h-full w-full items-center rounded-md shadow-sm",
+          "group relative flex h-full w-full items-center rounded-md shadow-sm touch-none",
           STATUS_BAR_CLASS[task.status],
           readOnly ? "opacity-50" : "cursor-grab active:cursor-grabbing",
           overdue && "ring-2 ring-destructive/60"
@@ -120,12 +125,12 @@ export function GanttBar({
         {!readOnly && (
           <>
             <div
-              onMouseDown={startDrag("resize-start")}
-              className="absolute left-0 top-0 h-full w-1.5 cursor-ew-resize rounded-l-md opacity-0 hover:bg-black/30 group-hover:opacity-100"
+              onPointerDown={startDrag("resize-start")}
+              className="absolute left-0 top-0 h-full w-3 touch-none cursor-ew-resize rounded-l-md opacity-0 hover:bg-black/30 group-hover:opacity-100 sm:w-1.5"
             />
             <div
-              onMouseDown={startDrag("resize-end")}
-              className="absolute right-0 top-0 h-full w-1.5 cursor-ew-resize rounded-r-md opacity-0 hover:bg-black/30 group-hover:opacity-100"
+              onPointerDown={startDrag("resize-end")}
+              className="absolute right-0 top-0 h-full w-3 touch-none cursor-ew-resize rounded-r-md opacity-0 hover:bg-black/30 group-hover:opacity-100 sm:w-1.5"
             />
           </>
         )}

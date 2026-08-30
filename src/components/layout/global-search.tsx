@@ -62,16 +62,20 @@ export function GlobalSearch() {
         <CommandList>
           <CommandEmpty>該当する結果がありません</CommandEmpty>
           <CommandGroup heading="プロジェクト">
-            {projectList.slice(0, 6).map((p) => (
-              <CommandItem key={p.id} value={`project-${p.name}-${p.code}`} onSelect={() => go(`/projects/${p.id}`)}>
+            {projectList.map((p) => (
+              <CommandItem key={p.id} value={`project-${p.name}-${p.code}-${p.description}`} onSelect={() => go(`/projects/${p.id}`)}>
                 <FolderKanban style={{ color: p.color }} />
                 {p.name}
               </CommandItem>
             ))}
           </CommandGroup>
           <CommandGroup heading="タスク">
-            {taskList.slice(0, 8).map((t) => (
-              <CommandItem key={t.id} value={`task-${t.name}-${t.wbsNumber}`} onSelect={() => go(`/projects/${t.projectId}?tab=wbs&task=${t.id}`)}>
+            {taskList.map((t) => (
+              <CommandItem
+                key={t.id}
+                value={`task-${t.name}-${t.wbsNumber}-${t.description ?? ""}-${t.notes ?? ""}`}
+                onSelect={() => go(`/projects/${t.projectId}?tab=wbs&task=${t.id}`)}
+              >
                 <ListChecks />
                 <span className="truncate">{t.wbsNumber} {t.name}</span>
               </CommandItem>

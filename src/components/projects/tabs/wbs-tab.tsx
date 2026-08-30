@@ -11,25 +11,30 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragOverEvent,
 } from "@dnd-kit/core";
-import {
-  SortableContext,
-  verticalListSortingStrategy,
-  arrayMove,
-} from "@dnd-kit/sortable";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 
 import { WbsToolbar } from "@/components/wbs/wbs-toolbar";
-import { WbsRow, ROW_GRID } from "@/components/wbs/wbs-row";
+import { WbsBulkBar } from "@/components/wbs/wbs-bulk-bar";
+import { WbsRow, ROW_GRID, type DropPosition } from "@/components/wbs/wbs-row";
 import { WbsMobileList } from "@/components/wbs/wbs-mobile-list";
 import { TaskDetailSheet } from "@/components/wbs/task-detail-sheet";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { useAppStore, useProjectTasks } from "@/store/app-store";
-import { buildTaskTree, filterTree, flattenTree, isOverdue, isDueThisWeek } from "@/lib/wbs-utils";
+import {
+  buildTaskTree,
+  filterTree,
+  flattenTree,
+  getDescendantIds,
+  isOverdue,
+  isDueThisWeek,
+} from "@/lib/wbs-utils";
 import { useIsMobile } from "@/hooks/use-media-query";
 import { EMPTY_FILTER, filterCount, matchesFilter, type WbsFilterState } from "@/components/wbs/wbs-filter";
 import { ExportMenu } from "@/components/export/export-menu";
-import type { Task } from "@/lib/types";
+import type { Task, TaskStatus } from "@/lib/types";
 import type { TaskNode } from "@/lib/wbs-utils";
 
 function pruneCollapsed(nodes: TaskNode[], collapsedIds: Set<string>): TaskNode[] {
@@ -37,6 +42,17 @@ function pruneCollapsed(nodes: TaskNode[], collapsedIds: Set<string>): TaskNode[
     ...n,
     children: collapsedIds.has(n.id) ? [] : pruneCollapsed(n.children, collapsedIds),
   }));
+}
+
+function isEditableTarget(el: EventTarget | null): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  const tag = el.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || el.isContentEditable;
+}
+
+interface DropInfo {
+  overId: string;
+  position: DropPosition;
 }
 
 export function WbsTab({ projectId }: { projectId: string }) {
@@ -48,30 +64,19 @@ export function WbsTab({ projectId }: { projectId: string }) {
   const duplicateTask = useAppStore((s) => s.duplicateTask);
   const indentTask = useAppStore((s) => s.indentTask);
   const outdentTask = useAppStore((s) => s.outdentTask);
-  const reorderWithinParent = useAppStore((s) => s.reorderWithinParent);
+  const moveTask = useAppStore((s) => s.moveTask);
+  const updateTask = useAppStore((s) => s.updateTask);
 
   const [collapsedIds, setCollapsedIds] = React.useState<Set<string>>(new Set());
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<WbsFilterState>(EMPTY_FILTER);
   const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
   const [pendingFocusId, setPendingFocusId] = React.useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
+  const [dropInfo, setDropInfo] = React.useState<DropInfo | null>(null);
+  const lastSelectedIndexRef = React.useRef<number | null>(null);
 
   const lastDeletedRef = React.useRef<Task[] | null>(null);
-
-  React.useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
-        if (lastDeletedRef.current) {
-          e.preventDefault();
-          restoreTasks(lastDeletedRef.current);
-          lastDeletedRef.current = null;
-          toast.success("元に戻しました");
-        }
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [restoreTasks]);
 
   const fullTree = React.useMemo(() => buildTaskTree(tasks), [tasks]);
   const visibleTree = React.useMemo(() => {
@@ -91,25 +96,90 @@ export function WbsTab({ projectId }: { projectId: string }) {
   );
   const flatVisible = React.useMemo(() => flattenTree(displayTree), [displayTree]);
 
+  const runUndoableDelete = React.useCallback(
+    (removed: Task[]) => {
+      if (removed.length === 0) return;
+      lastDeletedRef.current = removed;
+      toast.success(removed.length > 1 ? `${removed.length}件のタスクを削除しました` : "タスクを削除しました", {
+        action: {
+          label: "元に戻す",
+          onClick: () => {
+            restoreTasks(removed);
+            lastDeletedRef.current = null;
+          },
+        },
+        icon: <RotateCcw className="size-4" />,
+      });
+    },
+    [restoreTasks]
+  );
+
   const handleDelete = (task: Task) => {
     const removed = deleteTask(task.id);
-    lastDeletedRef.current = removed;
     if (selectedTaskId === task.id) setSelectedTaskId(null);
-    toast.success("タスクを削除しました", {
-      action: {
-        label: "元に戻す",
-        onClick: () => {
-          restoreTasks(removed);
-          lastDeletedRef.current = null;
-        },
-      },
-      icon: <RotateCcw className="size-4" />,
+    setSelectedIds((prev) => {
+      if (!prev.has(task.id)) return prev;
+      const next = new Set(prev);
+      next.delete(task.id);
+      return next;
     });
+    runUndoableDelete(removed);
   };
+
+  const handleBulkDelete = React.useCallback(() => {
+    const ids = Array.from(selectedIds);
+    const removedAll: Task[] = [];
+    for (const id of ids) {
+      removedAll.push(...deleteTask(id));
+    }
+    setSelectedIds(new Set());
+    if (selectedTaskId && ids.includes(selectedTaskId)) setSelectedTaskId(null);
+    runUndoableDelete(removedAll);
+  }, [selectedIds, deleteTask, selectedTaskId, runUndoableDelete]);
+
+  // Delete key removes the current selection, and Cmd/Ctrl+Z restores the
+  // most recent deletion — both skipped while typing in an input.
+  React.useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (isEditableTarget(e.target)) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        if (lastDeletedRef.current) {
+          e.preventDefault();
+          restoreTasks(lastDeletedRef.current);
+          lastDeletedRef.current = null;
+          toast.success("元に戻しました");
+        }
+      } else if ((e.key === "Delete" || e.key === "Backspace") && selectedIds.size > 0) {
+        e.preventDefault();
+        handleBulkDelete();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [restoreTasks, selectedIds, handleBulkDelete]);
 
   const handleAddRootTask = () => {
     const id = addTask(projectId, { name: "新しいタスク" });
     setPendingFocusId(id);
+  };
+
+  const toggleSelect = (nodeId: string, index: number, e: React.MouseEvent) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (e.shiftKey && lastSelectedIndexRef.current !== null) {
+        const [start, end] = [lastSelectedIndexRef.current, index].sort((a, b) => a - b);
+        for (let i = start; i <= end; i++) {
+          const id = flatVisible[i]?.id;
+          if (id) next.add(id);
+        }
+      } else if (next.has(nodeId)) {
+        next.delete(nodeId);
+      } else {
+        next.add(nodeId);
+      }
+      return next;
+    });
+    lastSelectedIndexRef.current = index;
   };
 
   const sensors = useSensors(
@@ -117,21 +187,65 @@ export function WbsTab({ projectId }: { projectId: string }) {
     useSensor(KeyboardSensor)
   );
 
-  const handleDragEnd = (event: DragEndEvent) => {
+  function computeDropInfo(event: DragOverEvent | DragEndEvent): DropInfo | null {
     const { active, over } = event;
-    if (!over || active.id === over.id) return;
+    if (!over || active.id === over.id) return null;
     const activeTask = tasks.find((t) => t.id === active.id);
     const overTask = tasks.find((t) => t.id === over.id);
-    if (!activeTask || !overTask) return;
-    if (activeTask.parentTaskId !== overTask.parentTaskId) return; // only sibling reorder
+    if (!activeTask || !overTask) return null;
+    const descendantIds = new Set(getDescendantIds(activeTask.id, tasks));
+    if (descendantIds.has(overTask.id)) return null;
 
-    const siblings = tasks
-      .filter((t) => t.parentTaskId === activeTask.parentTaskId)
+    const activeRect = active.rect.current.translated;
+    const overRect = over.rect;
+    if (!activeRect) return null;
+    const overCenterY = overRect.top + overRect.height / 2;
+    const activeCenterY = activeRect.top + activeRect.height / 2;
+    const threshold = overRect.height * 0.28;
+
+    let position: DropPosition;
+    if (activeCenterY < overCenterY - threshold) position = "before";
+    else if (activeCenterY > overCenterY + threshold) position = "after";
+    else position = "inside";
+
+    return { overId: overTask.id, position };
+  }
+
+  const handleDragStart = () => {
+    setDropInfo(null);
+  };
+
+  const handleDragOver = (event: DragOverEvent) => {
+    setDropInfo(computeDropInfo(event));
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const info = computeDropInfo(event);
+    setDropInfo(null);
+    if (!info) return;
+    const { active } = event;
+    const activeTask = tasks.find((t) => t.id === active.id);
+    const overTask = tasks.find((t) => t.id === info.overId);
+    if (!activeTask || !overTask) return;
+
+    if (info.position === "inside") {
+      const childCount = tasks.filter((t) => t.parentTaskId === overTask.id).length;
+      moveTask(activeTask.id, overTask.id, childCount);
+      setCollapsedIds((prev) => {
+        if (!prev.has(overTask.id)) return prev;
+        const next = new Set(prev);
+        next.delete(overTask.id);
+        return next;
+      });
+      return;
+    }
+
+    const destSiblings = tasks
+      .filter((t) => t.parentTaskId === overTask.parentTaskId && t.id !== activeTask.id)
       .sort((a, b) => a.sortOrder - b.sortOrder);
-    const oldIndex = siblings.findIndex((t) => t.id === active.id);
-    const newIndex = siblings.findIndex((t) => t.id === over.id);
-    const reordered = arrayMove(siblings, oldIndex, newIndex);
-    reorderWithinParent(activeTask.parentTaskId, reordered.map((t) => t.id));
+    const overIndex = destSiblings.findIndex((t) => t.id === overTask.id);
+    const index = info.position === "before" ? overIndex : overIndex + 1;
+    moveTask(activeTask.id, overTask.parentTaskId, index);
   };
 
   if (isMobile) {
@@ -158,16 +272,32 @@ export function WbsTab({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <WbsToolbar
-        onAddTask={handleAddRootTask}
-        query={query}
-        onQueryChange={setQuery}
-        onExpandAll={() => setCollapsedIds(new Set())}
-        onCollapseAll={() => setCollapsedIds(new Set(tasks.map((t) => t.id)))}
-        filter={filter}
-        onFilterChange={setFilter}
-        extra={<ExportMenu projectId={projectId} />}
-      />
+      {selectedIds.size > 0 ? (
+        <WbsBulkBar
+          count={selectedIds.size}
+          onClear={() => setSelectedIds(new Set())}
+          onStatusChange={(status: TaskStatus) => {
+            selectedIds.forEach((id) => updateTask(id, { status }));
+            toast.success("ステータスを一括変更しました");
+          }}
+          onAssigneeChange={(memberId) => {
+            selectedIds.forEach((id) => updateTask(id, { assigneeId: memberId }));
+            toast.success("担当者を一括変更しました");
+          }}
+          onDelete={handleBulkDelete}
+        />
+      ) : (
+        <WbsToolbar
+          onAddTask={handleAddRootTask}
+          query={query}
+          onQueryChange={setQuery}
+          onExpandAll={() => setCollapsedIds(new Set())}
+          onCollapseAll={() => setCollapsedIds(new Set(tasks.map((t) => t.id)))}
+          filter={filter}
+          onFilterChange={setFilter}
+          extra={<ExportMenu projectId={projectId} />}
+        />
+      )}
 
       {tasks.length === 0 ? (
         <EmptyState
@@ -182,6 +312,7 @@ export function WbsTab({ projectId }: { projectId: string }) {
           <div className={`${ROW_GRID} sticky top-0 z-10 border-b bg-secondary/60 px-2 py-2 text-xs font-medium text-muted-foreground`}>
             <span />
             <span />
+            <span />
             <span>タスク名</span>
             <span>担当</span>
             <span>ステータス</span>
@@ -190,9 +321,15 @@ export function WbsTab({ projectId }: { projectId: string }) {
             <span>進捗</span>
           </div>
 
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragStart={handleDragStart}
+            onDragOver={handleDragOver}
+            onDragEnd={handleDragEnd}
+          >
             <SortableContext items={flatVisible.map((n) => n.id)} strategy={verticalListSortingStrategy}>
-              {flatVisible.map((node) => {
+              {flatVisible.map((node, index) => {
                 const hasChildren = tasks.some((t) => t.parentTaskId === node.id);
                 return (
                   <WbsRow
@@ -200,6 +337,9 @@ export function WbsTab({ projectId }: { projectId: string }) {
                     node={node}
                     hasChildren={hasChildren}
                     expanded={!collapsedIds.has(node.id)}
+                    selected={selectedIds.has(node.id)}
+                    onToggleSelect={(e) => toggleSelect(node.id, index, e)}
+                    dropPosition={dropInfo?.overId === node.id ? dropInfo.position : null}
                     onToggleExpand={() =>
                       setCollapsedIds((prev) => {
                         const next = new Set(prev);

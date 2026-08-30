@@ -1,10 +1,11 @@
 "use client";
 
-import { Bell, Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { Button } from "@/components/ui/button";
 import { GlobalSearch } from "./global-search";
+import { NotificationsPanel } from "./notifications-panel";
 import { SaveIndicator } from "@/components/save-indicator";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 
@@ -19,14 +20,7 @@ export function Topbar() {
       </div>
       <div className="flex items-center gap-1.5">
         <SaveIndicator className="mr-1 hidden sm:flex" />
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="通知"
-          className="text-muted-foreground"
-        >
-          <Bell className="size-4" />
-        </Button>
+        <NotificationsPanel />
         {mounted && (
           <Button
             variant="ghost"

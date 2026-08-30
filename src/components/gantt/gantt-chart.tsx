@@ -84,6 +84,37 @@ export function GanttChart({ projectId }: { projectId: string }) {
 
   const totalHeight = (rows.length + (projectMilestones.length > 0 ? projectMilestones.length + 1 : 0)) * ROW_HEIGHT;
 
+  const rowIndexById = React.useMemo(() => {
+    const map = new Map<string, number>();
+    rows.forEach((r, i) => map.set(r.id, i));
+    return map;
+  }, [rows]);
+
+  const dependencyEdges = React.useMemo(() => {
+    const edges: { id: string; x1: number; y1: number; x2: number; y2: number }[] = [];
+    for (const t of rows) {
+      const succIndex = rowIndexById.get(t.id);
+      if (succIndex === undefined) continue;
+      const succRange = getEffectiveRange(t, tasks);
+      if (!succRange.start) continue;
+      for (const predId of t.dependsOn) {
+        const predIndex = rowIndexById.get(predId);
+        if (predIndex === undefined) continue;
+        const predTask = tasks.find((x) => x.id === predId);
+        if (!predTask) continue;
+        const predRange = getEffectiveRange(predTask, tasks);
+        if (!predRange.end) continue;
+
+        const x1 = dateToX(predRange.end, rangeStart, dayWidth) + dayWidth;
+        const y1 = predIndex * ROW_HEIGHT + ROW_HEIGHT / 2;
+        const x2 = dateToX(succRange.start, rangeStart, dayWidth);
+        const y2 = succIndex * ROW_HEIGHT + ROW_HEIGHT / 2;
+        edges.push({ id: `${predId}->${t.id}`, x1, y1, x2, y2 });
+      }
+    }
+    return edges;
+  }, [rows, rowIndexById, tasks, rangeStart, dayWidth]);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 md:px-6">
@@ -107,6 +138,36 @@ export function GanttChart({ projectId }: { projectId: string }) {
             <GanttHeader segments={headerSegments} totalWidth={totalWidth} todayX={todayX} />
           </div>
 
+          <div className="relative">
+          {dependencyEdges.length > 0 && (
+            <svg
+              className="pointer-events-none absolute top-0 z-[5]"
+              style={{ left: LEFT_WIDTH, width: totalWidth, height: rows.length * ROW_HEIGHT }}
+            >
+              <defs>
+                <marker id="gantt-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M0,0 L8,4 L0,8 Z" className="fill-muted-foreground/50" />
+                </marker>
+              </defs>
+              {dependencyEdges.map((edge) => {
+                const midX = edge.x1 + Math.max((edge.x2 - edge.x1) / 2, 10);
+                const path =
+                  edge.x2 - edge.x1 > 20
+                    ? `M ${edge.x1} ${edge.y1} L ${midX} ${edge.y1} L ${midX} ${edge.y2} L ${edge.x2 - 6} ${edge.y2}`
+                    : `M ${edge.x1} ${edge.y1} L ${edge.x1 + 10} ${edge.y1} L ${edge.x1 + 10} ${edge.y2} L ${edge.x2 - 6} ${edge.y2}`;
+                return (
+                  <path
+                    key={edge.id}
+                    d={path}
+                    fill="none"
+                    className="stroke-muted-foreground/50"
+                    strokeWidth={1.5}
+                    markerEnd="url(#gantt-arrow)"
+                  />
+                );
+              })}
+            </svg>
+          )}
           {rows.map((node) => {
             const hasChildren = tasks.some((t) => t.parentTaskId === node.id);
             const range = getEffectiveRange(node, tasks);
@@ -169,6 +230,7 @@ export function GanttChart({ projectId }: { projectId: string }) {
               </div>
             );
           })}
+          </div>
 
           {projectMilestones.length > 0 && (
             <>

@@ -87,6 +87,7 @@ interface Draft {
   est: number | null;
   actual: number | null;
   tagIds: string[];
+  dependsOn?: string[];
 }
 
 const drafts: Draft[] = [];
@@ -127,6 +128,7 @@ const basicId = add({
   est: 60,
   actual: 65,
   tagIds: [],
+  dependsOn: [reqId],
 });
 add({ name: "画面設計", parentId: basicId, assigneeId: "m4", status: "DONE", priority: "MEDIUM", start: -30, end: -22, progress: 100, est: 24, actual: 26, tagIds: ["tag5", "tag1"] });
 add({ name: "DB設計", parentId: basicId, assigneeId: "m3", status: "DONE", priority: "HIGH", start: -28, end: -20, progress: 100, est: 20, actual: 22, tagIds: ["tag2"] });
@@ -145,6 +147,7 @@ const detailId = add({
   est: 40,
   actual: 40,
   tagIds: [],
+  dependsOn: [basicId],
 });
 add({ name: "画面詳細設計", parentId: detailId, assigneeId: "m4", status: "DONE", priority: "MEDIUM", start: -18, end: -13, progress: 100, est: 16, actual: 15, tagIds: ["tag1"] });
 add({ name: "バッチ処理設計", parentId: detailId, assigneeId: "m5", status: "DONE", priority: "LOW", start: -15, end: -10, progress: 100, est: 12, actual: 13, tagIds: ["tag2"] });
@@ -163,6 +166,7 @@ const implId = add({
   est: 200,
   actual: 110,
   tagIds: [],
+  dependsOn: [detailId],
 });
 add({ name: "認証機能実装", parentId: implId, assigneeId: "m5", status: "DONE", priority: "HIGH", start: -10, end: -2, progress: 100, est: 24, actual: 25, tagIds: ["tag2", "tag4"] });
 add({ name: "プロジェクト管理画面実装", parentId: implId, assigneeId: "m4", status: "IN_PROGRESS", priority: "HIGH", start: -5, end: 5, progress: 70, est: 32, actual: 24, tagIds: ["tag1"] });
@@ -185,6 +189,7 @@ const utId = add({
   est: 60,
   actual: 12,
   tagIds: [],
+  dependsOn: [implId],
 });
 add({ name: "画面系単体テスト", parentId: utId, assigneeId: "m4", status: "IN_PROGRESS", priority: "MEDIUM", start: -3, end: -1, progress: 60, est: 20, actual: 10, tagIds: ["tag1"] });
 add({ name: "API単体テスト", parentId: utId, assigneeId: "m5", status: "ON_HOLD", priority: "MEDIUM", start: -1, end: 6, progress: 10, est: 20, actual: 2, tagIds: ["tag2"] });
@@ -203,6 +208,7 @@ const itId = add({
   est: 48,
   actual: null,
   tagIds: [],
+  dependsOn: [utId],
 });
 add({ name: "シナリオ作成", parentId: itId, assigneeId: "m2", status: "IN_REVIEW", priority: "MEDIUM", start: 10, end: 16, progress: 80, est: 16, actual: 14, tagIds: [] });
 add({ name: "結合テスト実施", parentId: itId, assigneeId: "m3", status: "NOT_STARTED", priority: "MEDIUM", start: 16, end: 26, progress: 0, est: 32, actual: null, tagIds: [] });
@@ -220,6 +226,7 @@ const uatId = add({
   est: 24,
   actual: null,
   tagIds: ["tag4"],
+  dependsOn: [itId],
 });
 add({ name: "受入テスト計画", parentId: uatId, assigneeId: "m1", status: "ON_HOLD", priority: "HIGH", start: -4, end: -2, progress: 20, est: 8, actual: 2, tagIds: [] });
 add({ name: "受入テスト実施", parentId: uatId, assigneeId: "m2", status: "NOT_STARTED", priority: "HIGH", start: -2, end: -1, progress: 0, est: 16, actual: null, tagIds: ["tag4"] });
@@ -237,6 +244,7 @@ const relId = add({
   est: 16,
   actual: null,
   tagIds: ["tag3", "tag4"],
+  dependsOn: [uatId],
 });
 add({ name: "本番環境準備", parentId: relId, assigneeId: "m3", status: "NOT_STARTED", priority: "HIGH", start: 29, end: 30, progress: 0, est: 8, actual: null, tagIds: ["tag3"] });
 add({ name: "本番リリース作業", parentId: relId, assigneeId: "m1", status: "NOT_STARTED", priority: "URGENT", start: 31, end: 32, progress: 0, est: 8, actual: null, tagIds: ["tag4"] });
@@ -261,7 +269,7 @@ function draftToTask(d: Draft): Task {
     progressMode: "MANUAL",
     estimatedHours: d.est,
     actualHours: d.actual,
-    dependsOn: [],
+    dependsOn: d.dependsOn ?? [],
     tagIds: d.tagIds,
     notes: "",
     createdAt: iso(projectStart),

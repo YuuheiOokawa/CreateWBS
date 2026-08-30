@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { Checkbox } from "@/components/ui/checkbox";
 import { StatusPicker } from "@/components/domain/status-picker";
 import { AssigneePicker } from "@/components/domain/member-avatar";
 import { ProgressPicker } from "@/components/domain/progress-picker";
@@ -39,8 +40,10 @@ function toIso(d: Date | null) {
   return d ? format(d, "yyyy-MM-dd") : null;
 }
 
+export type DropPosition = "before" | "after" | "inside";
+
 export const ROW_GRID =
-  "grid grid-cols-[28px_28px_minmax(0,1fr)_120px_112px_100px_100px_150px] items-center gap-1.5";
+  "grid grid-cols-[22px_28px_28px_minmax(0,1fr)_120px_112px_100px_100px_150px] items-center gap-1.5";
 
 export const WbsRow = React.memo(function WbsRow({
   node,
@@ -55,6 +58,9 @@ export const WbsRow = React.memo(function WbsRow({
   onOutdent,
   onAddSiblingAfterEdit,
   autoEdit,
+  selected,
+  onToggleSelect,
+  dropPosition,
 }: {
   node: TaskNode;
   hasChildren: boolean;
@@ -68,6 +74,9 @@ export const WbsRow = React.memo(function WbsRow({
   onOutdent: () => void;
   onAddSiblingAfterEdit: (name: string) => void;
   autoEdit?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (e: React.MouseEvent) => void;
+  dropPosition?: DropPosition | null;
 }) {
   const updateTask = useAppStore((s) => s.updateTask);
   const [nameDraft, setNameDraft] = React.useState(node.name);
@@ -109,11 +118,30 @@ export const WbsRow = React.memo(function WbsRow({
       style={style}
       className={cn(
         ROW_GRID,
-        "group border-b border-border px-2 py-1.5 text-sm hover:bg-accent/40",
-        isDragging && "bg-accent/60"
+        "group relative border-b border-border px-2 py-1.5 text-sm hover:bg-accent/40",
+        isDragging && "bg-accent/60",
+        selected && "bg-brand/5",
+        dropPosition === "inside" && "bg-brand/10 outline outline-2 -outline-offset-2 outline-brand/50"
       )}
       onClick={onOpenDetail}
     >
+      {dropPosition === "before" && (
+        <div className="pointer-events-none absolute inset-x-2 top-0 z-10 h-0.5 rounded-full bg-brand" />
+      )}
+      {dropPosition === "after" && (
+        <div className="pointer-events-none absolute inset-x-2 bottom-0 z-10 h-0.5 rounded-full bg-brand" />
+      )}
+
+      <div onClick={(e) => e.stopPropagation()} className="flex items-center justify-center">
+        <Checkbox
+          checked={!!selected}
+          onCheckedChange={() => {}}
+          onClick={(e) => onToggleSelect?.(e as unknown as React.MouseEvent)}
+          className={cn(!selected && "opacity-0 group-hover:opacity-100")}
+          aria-label="タスクを選択"
+        />
+      </div>
+
       <button
         type="button"
         className="flex size-6 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground/50 opacity-0 hover:bg-accent group-hover:opacity-100 active:cursor-grabbing"
@@ -227,6 +255,8 @@ function areEqual(prev, next) {
     prev.node === next.node &&
     prev.hasChildren === next.hasChildren &&
     prev.expanded === next.expanded &&
-    prev.autoEdit === next.autoEdit
+    prev.autoEdit === next.autoEdit &&
+    prev.selected === next.selected &&
+    prev.dropPosition === next.dropPosition
   );
 });
